@@ -9,7 +9,7 @@
             --bg-color: #f4f6f9;
             --primary-color: #4a6fa5;
             --header-bg: #e9ecef;
-            --border-color: #dee2e6;
+            --border-color: #939596;
             --accent-color: #007bff;
         }
 
@@ -162,14 +162,14 @@
             padding: 6px 16px;
             border-radius: 20px;
         }
+
         /* テーブルエリア */
         .table-wrapper {
             display: none;
             overflow: auto;
             width: 100%;
             max-height: 60vh; 
-            /* 外枠を太めのグレーに変更して引き締める */
-            border: 2px solid #a4b2c1;
+            border: 1px solid var(--border-color);
             border-radius: 12px;
             background: white;
             box-shadow: 0 4px 12px rgba(0,0,0,0.05);
@@ -180,15 +180,11 @@
             border-spacing: 0;
             width: 100%;
             font-size: 14px;
-            /* テーブルの左と上にも太いメイン境界線を通す */
-            border-left: 2px solid #a4b2c1;
-            border-top: 2px solid #a4b2c1;
         }
 
         th, td {
-            /* 1マスごとの罫線を「2px」に太くし、色を少し濃いめのグレーに変更 */
-            border-right: 2px solid #cbd5e1;
-            border-bottom: 2px solid #cbd5e1;
+            border-right: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
             text-align: center;
             min-width: 52px;
             height: 52px;
@@ -201,20 +197,15 @@
         thead th {
             position: sticky;
             top: 0;
-            /* 重なり順を確保しつつ、下側の境界線を太く見せる */
             z-index: 10;
             padding: 8px 4px;
-            border-bottom: 2px solid #a4b2c1;
         }
 
         th.axis-header, td.axis-header {
             position: sticky;
             left: 0;
             z-index: 9;
-            /* 右側の境界線を太く見せる */
-            border-right: 2px solid #a4b2c1;
         }
-
         td.axis-header {
             padding: 8px 4px;
         }
@@ -228,9 +219,6 @@
             color: white;
             font-size: 16px;
             padding: 8px 4px;
-            /* コーナー部分の境界線を補強 */
-            border-right: 2px solid #a4b2c1;
-            border-bottom: 2px solid #a4b2c1;
         }
 
         th {
@@ -250,6 +238,7 @@
             width: 100%;
             height: 100%;
             border: none;
+            border-color: #FFFFFF;
             text-align: center;
             font-size: 16px;
             font-weight: bold;
@@ -387,12 +376,14 @@
     
     <div class="input-group">
         <div class="input-field">
-            <label for="start-val">開始</label>
-            <input type="number" id="start-val" value="1" inputmode="numeric">
+            <label for="start-val">開始:</label>
+            <input type="number" id="start-val" value="1" 
+               oninput="javascript:if(this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength);" maxlength="3" min="1" max="999">
         </div>
         <div class="input-field">
-            <label for="end-val">終了</label>
-            <input type="number" id="end-val" value="10" inputmode="numeric">
+            <label for="end-val">終了:</label>
+            <input type="number" id="end-val" value="9" 
+               oninput="javascript:if(this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength);" maxlength="3" min="1" max="999">
         </div>
         <div class="input-field">
             <label for="operator">計算</label>
@@ -406,7 +397,8 @@
             <label for="display-mode">モード</label>
             <select id="display-mode">
                 <option value="input-mode" selected>入力モード</option>
-                <option value="quiz">三択クイズ</option>
+                <option value="quiz">三択クイズ(ランダムver.)</option>
+                <option value="quiz_easy">三択クイズ(近い数ver.)</option>
             </select>
         </div>
         <div class="error-message" id="error-msg">※終了の値を開始以上にしてね</div>
@@ -480,6 +472,59 @@
         }
         return shuffle(options);
     }
+
+    //三択を生成 簡単ver.
+    // ＋－は範囲が+-2
+    // ×は+-2、2桁以上は下1桁が同じ
+    function generateQuizOptions_easy(correctAnswer, opt) {
+        let options = [correctAnswer];
+        //正数に変換
+        const absoluteValue = Math.abs(correctAnswer);
+        // 正解の符号を判定 (1:プラスまたは0, -1:マイナス)
+        const correctSign = correctAnswer >= 0 ? 1 : -1;
+        //範囲設定用 +-2の範囲
+        let offsets = [-2, -1, 1, 2];
+        let dummy = [];
+        
+        //範囲追加
+        if (opt === 'multiply') {
+            if (absoluteValue >= 10 ) {
+                // 【掛け算で2桁以上の場合】一の位を揃える範囲も追加
+                offsets = [-2, -1, 1, 2, -20, -10, 10, 20];
+            }
+        }
+        
+        //候補からダミーを生成
+        for (let offset of offsets) {
+            const candidate = correctAnswer + offset;
+            const candidateSign = candidate >= 0 ? 1 : -1;
+            
+            if (correctSign === candidateSign){
+                //記号が同じならOK
+                dummy.push(candidate)
+            } else if (-4 < candidate && candidate < 4 ) {
+                //0近辺の場合は可
+                dummy.push(candidate)
+            }
+        }
+        
+        //ダミーが足りない場合
+        while (dummy.length < 2) {
+            const sample = correctAnswer + Math.floor( Math.random() * 5 ) + 2;
+            if (!dummy.includes(sample)) {
+                dummy.push(sample);
+            }
+        }
+        
+        //ダミーを2つに絞り込む
+        dummy = shuffle(dummy);
+        options.push(dummy[0]);
+        options.push(dummy[1]);
+        
+        return shuffle(options);
+    
+    }
+
 
     // タイマー管理
     function startTimer() {
@@ -580,6 +625,15 @@
                 } else if (mode === 'quiz') {
                     const choices = generateQuizOptions(result);
                     tableHtml += `<td>`;
+                    tableHtml += `<div class="quiz-container">`;
+                    choices.forEach(choice => {
+                        tableHtml += `<div class="quiz-option" data-answer="${result}" data-value="${choice}" onclick="checkQuizChoice(this)">${choice}</div>`;
+                    });
+                    tableHtml += `</div>`;
+                    tableHtml += `</td>`;
+                } else if (mode === 'quiz_easy') {
+                    const choices = generateQuizOptions_easy(result,op);
+                    tableHtml += `<td class="result-cell">`;
                     tableHtml += `<div class="quiz-container">`;
                     choices.forEach(choice => {
                         tableHtml += `<div class="quiz-option" data-answer="${result}" data-value="${choice}" onclick="checkQuizChoice(this)">${choice}</div>`;

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カード合計ゲーム！</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .header {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            padding: 12px 25px;
+            border-radius: 30px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+            text-align: center;
+            z-index: 100;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+        }
+
+        .target-info {
+            font-size: 1.3rem;
+            color: #2c3e50;
+            font-weight: bold;
+        }
+
+        .target-number {
+            color: #ff4757;
+            font-size: 2rem;
+            margin: 0 6px;
+            text-shadow: 1px 1px 0px rgba(0,0,0,0.1);
+        }
+
+        .progress-info {
+            font-size: 1rem;
+            color: #576574;
+            margin-top: 4px;
+        }
+
+        /* 難易度選択エリア */
+        .difficulty-selector {
+            margin-top: 8px;
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .diff-btn {
+            background: #f1f2f6;
+            border: 2px solid #ced6e0;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #576574;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .diff-btn:hover {
+            background: #dfe4ea;
+        }
+
+        .diff-btn.active {
+            background: linear-gradient(45deg, #ff4757, #ff6b81);
+            color: white;
+            border-color: #ff4757;
+            box-shadow: 0 3px 10px rgba(255, 71, 87, 0.3);
+        }
+
+        /* カードが配置されるエリア */
+        #game-board {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* 1〜10のカードのスタイル */
+        .card {
+            position: absolute;
+            width: 70px;
+            height: 95px;
+            background: linear-gradient(145deg, #ffffff, #f0f0f0);
+            border: 3px solid #ff6b6b;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: #ff4757;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.2s, color 0.2s, border-color 0.2s;
+            transform: translate(-50%, -50%);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .card:hover {
+            transform: translate(-50%, -50%) scale(1.15) rotate(3deg);
+            z-index: 10;
+        }
+
+        /* クリック後の●（くろまる / ひっくり返ったカード） */
+        .card.clicked {
+            background: linear-gradient(145deg, #2ed573, #26af5f);
+            border-color: #1e90ff;
+            color: #ffffff;
+            cursor: default;
+            transform: translate(-50%, -50%) scale(0.95);
+            box-shadow: inset 0 3px 6px rgba(0,0,0,0.2);
+        }
+
+        /* ゲーム終了後に残ったカード */
+        .card.disabled {
+            cursor: default;
+            opacity: 0.45;
+            filter: grayscale(40%);
+        }
+
+        /* モーダル共通スタイル */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5);
+            background: rgba(255, 255, 255, 0.96);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+            text-align: center;
+            z-index: 200;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            min-width: 320px;
+        }
+
+        .modal.show {
+            display: block;
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+        }
+
+        .modal-title {
+            font-size: 2.8rem;
+            margin: 0 0 10px 0;
+        }
+
+        .modal-title.praise {
+            color: #ff4757;
+            animation: bounce 0.6s infinite alternate;
+        }
+
+        .modal-title.encourage {
+            color: #ffa502;
+            animation: pulse 1.2s infinite;
+        }
+
+        .modal-text {
+            font-size: 1.35rem;
+            color: #2f3542;
+            margin-bottom: 25px;
+            font-weight: bold;
+            line-height: 1.6;
+        }
+
+        .retry-btn {
+            background: linear-gradient(45deg, #ff4757, #ff6b81);
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .retry-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 6px 20px rgba(255, 71, 87, 0.6);
+        }
+
+        .retry-btn.encourage-btn {
+            background: linear-gradient(45deg, #eccc68, #ff7f50);
+            box-shadow: 0 4px 15px rgba(255, 127, 80, 0.4);
+        }
+
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        @keyframes bounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-10px); }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="target-info">
+        カードの合計を <span class="target-number" id="target-count">0</span> にしてね！
+    </div>
+    <div class="progress-info">
+        現在の合計: <span id="current-sum" style="font-weight:bold; color:#ff4757; font-size: 1.3rem;">0</span>
+    </div>
+    <div class="difficulty-selector">
+        <button class="diff-btn" id="btn-easy" onclick="setDifficulty(5, 10, 'btn-easy')">初級 (5〜10)</button>
+        <button class="diff-btn active" id="btn-medium" onclick="setDifficulty(6, 19, 'btn-medium')">中級 (6〜19)</button>
+        <button class="diff-btn" id="btn-hard" onclick="setDifficulty(15, 28, 'btn-hard')">上級 (15〜28)</button>
+    </div>
+</div>
+
+<div id="game-board"></div>
+
+<div class="modal" id="praise-modal">
+    <div class="modal-title praise">🎉 パーフェクト！！！ 🎉</div>
+    <div class="modal-text">
+        合計がぴったり <span id="praise-number" style="color:#ff4757; font-size:1.6rem;">0</span> になりました！<br>
+        素晴らしい計算力とチャレンジ精神です！✨
+    </div>
+    <button class="retry-btn" onclick="initGame()">もう一度あそぶ</button>
+</div>
+
+<div class="modal" id="encourage-modal">
+    <div class="modal-title encourage">💪 おしい！あと一歩！ 💪</div>
+    <div class="modal-text">
+        合計が <span id="over-number" style="color:#ffa502; font-size:1.6rem;">0</span> になって目標を超えちゃいました！<br>
+        惜しかったね！次ならきっとぴったり合わせられるよ！✨
+    </div>
+    <button class="retry-btn encourage-btn" onclick="initGame()">もう一度チャレンジ！</button>
+</div>
+
+<script>
+    let minTarget = 6;       // デフォルトの難易度（最小）
+    let maxTarget = 19;      // デフォルトの難易度（最大）
+    let targetSum = 0;       // 目標の合計値
+    let currentSum = 0;      // 現在のカードの合計値
+    let totalCards = 0;      // 画面上に生成されたすべてのカードの数
+    let isFinished = false;  // ゲーム終了判定
+
+    // 難易度切り替え
+    function setDifficulty(min, max, btnId) {
+        minTarget = min;
+        maxTarget = max;
+
+        // ボタンの見た目を更新
+        document.querySelectorAll('.diff-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(btnId).classList.add('active');
+
+        // 新しい難易度でゲームをスタート
+        initGame();
+    }
+
+    function initGame() {
+        const board = document.getElementById('game-board');
+        const praiseModal = document.getElementById('praise-modal');
+        const encourageModal = document.getElementById('encourage-modal');
+        
+        board.innerHTML = '';
+        praiseModal.classList.remove('show');
+        encourageModal.classList.remove('show');
+        isFinished = false;
+        currentSum = 0;
+
+        // 1. 選択された難易度の範囲から目標の合計値をランダム決定
+        targetSum = Math.floor(Math.random() * (maxTarget - minTarget + 1)) + minTarget;
+
+        // 2. 必ず目標をピッタリ作れる組み合わせ（サブセット）を生成
+        let solutionValues = [];
+        let tempSum = 0;
+        
+        while (tempSum < targetSum) {
+            let maxVal = Math.min(10, targetSum - tempSum);
+            let val = Math.floor(Math.random() * maxVal) + 1;
+            solutionValues.push(val);
+            tempSum += val;
+        }
+
+        // 3. ダミーカード（3〜5枚）を用意
+        const extraCount = Math.floor(Math.random() * 3) + 3;
+        let dummyValues = [];
+        for (let i = 0; i < extraCount; i++) {
+            dummyValues.push(Math.floor(Math.random() * 10) + 1);
+        }
+
+        // 4. 正解用カードとダミーカードを結合してシャッフル
+        let allCardValues = solutionValues.concat(dummyValues);
+        allCardValues.sort(() => Math.random() - 0.5);
+        totalCards = allCardValues.length;
+
+        updateDisplay();
+
+        // 重なり防止用
+        const placedCards = [];
+        const cardWidth = 80;   // 幅70px + 余白
+        const cardHeight = 105; // 高さ95px + 余白
+
+        const boardWidth = window.innerWidth;
+        const boardHeight = window.innerHeight;
+
+        const minX = 60;
+        const maxX = boardWidth - 60;
+        const minY = 160; // ヘッダーを避けるため少し下げています
+        const maxY = boardHeight - 80;
+
+        // 5. カードの配置（衝突判定付き）
+        for (let i = 0; i < totalCards; i++) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            
+            const cardNumber = allCardValues[i];
+            card.textContent = cardNumber;
+
+            let posX, posY;
+            let overlap = false;
+            let attempts = 0;
+
+            // 被らない位置を探す（最大100回試行）
+            do {
+                overlap = false;
+                posX = Math.floor(Math.random() * (maxX - minX)) + minX;
+                posY = Math.floor(Math.random() * (maxY - minY)) + minY;
+
+                for (const pos of placedCards) {
+                    const dx = Math.abs(pos.x - posX);
+                    const dy = Math.abs(pos.y - posY);
+                    if (dx < cardWidth && dy < cardHeight) {
+                        overlap = true;
+                        break;
+                    }
+                }
+                attempts++;
+            } while (overlap && attempts < 100);
+
+            placedCards.push({ x: posX, y: posY });
+
+            card.style.left = `${posX}px`;
+            card.style.top = `${posY}px`;
+
+            // クリックイベント
+            card.addEventListener('click', function handleClick() {
+                if (isFinished || card.classList.contains('clicked')) return;
+
+                card.classList.add('clicked');
+                card.textContent = '●';
+                currentSum += cardNumber;
+                updateDisplay();
+
+                // ぴったり一致でクリア
+                if (currentSum === targetSum) {
+                    isFinished = true;
+                    disableRemainingCards();
+                    triggerGrandPraise();
+                } 
+                // 目標を上回ったらゲームオーバー（励まし）
+                else if (currentSum > targetSum) {
+                    isFinished = true;
+                    disableRemainingCards();
+                    triggerEncouragement();
+                }
+            });
+
+            board.appendChild(card);
+        }
+    }
+
+    function updateDisplay() {
+        document.getElementById('target-count').textContent = targetSum;
+        document.getElementById('current-sum').textContent = currentSum;
+    }
+
+    // 残ったカードを無効化
+    function disableRemainingCards() {
+        const cards = document.querySelectorAll('.card:not(.clicked)');
+        cards.forEach(c => c.classList.add('disabled'));
+    }
+
+    // クリア演出
+    function triggerGrandPraise() {
+        document.getElementById('praise-number').textContent = targetSum;
+
+        const duration = 2.5 * 1000;
+        const animationEnd = Date.now() + duration;
+
+        const interval = setInterval(function() {
+            const timeLeft = animationEnd - Date.now();
+            if (timeLeft <= 0) {
+                return clearInterval(interval);
+            }
+            confetti({
+                particleCount: 45,
+                startVelocity: 35,
+                spread: 360,
+                origin: { x: Math.random(), y: Math.random() - 0.2 }
+            });
+        }, 250);
+
+        setTimeout(() => {
+            document.getElementById('praise-modal').classList.add('show');
+        }, 300);
+    }
+
+    // オーバー時の演出
+    function triggerEncouragement() {
+        document.getElementById('over-number').textContent = currentSum;
+
+        setTimeout(() => {
+            document.getElementById('encourage-modal').classList.add('show');
+        }, 300);
+    }
+
+    // ウィンドウサイズ変更時にカードを再配置
+    window.addEventListener('resize', () => {
+        if (!isFinished) {
+            initGame();
+        }
+    });
+
+    // 初回スタート
+    initGame();
+</script>
+
+</body>
+</html>

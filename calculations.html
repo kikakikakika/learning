@@ -361,11 +361,13 @@
     <div class="input-group">
         <div class="input-field">
             <label for="start-val">開始:</label>
-            <input type="number" id="start-val" value="1">
+            <input type="number" id="start-val" value="1" 
+               oninput="javascript:if(this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength);" maxlength="3" min="1" max="999">
         </div>
         <div class="input-field">
             <label for="end-val">終了:</label>
-            <input type="number" id="end-val" value="9">
+            <input type="number" id="end-val" value="9" 
+               oninput="javascript:if(this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength);" maxlength="3" min="1" max="999">
         </div>
         <div class="input-field">
             <label for="operator">計算:</label>
@@ -401,8 +403,9 @@
     </div>
     <br><br><br>
     <div class="history">
-    2023/07/17　印刷時の文字色を黒・解答欄を正方形に変更<br>
-    2023/07/17　三択のダミーを近い数ver.追加<br>
+    2027/07/22　3桁制限追加<br>
+    2027/07/17　印刷時の文字色を黒・解答欄を正方形に変更<br>
+    2027/07/17　三択のダミーを近い数ver.追加<br>
     </div>
 </div>
 
